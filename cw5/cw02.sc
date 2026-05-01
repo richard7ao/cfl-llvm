@@ -169,20 +169,13 @@ def simp(r: Rexp): (Rexp, Val => Val) = r match {
 }
 
 // lexing functions including simplification
-// Lex
 def lex_simp(r: Rexp, s: List[Char]) : Val = s match {
-  case Nil => if (nullable(r)) mkeps(r) else 
-    { throw new Exception("lexing error") } 
+  case Nil => if (nullable(r)) mkeps(r) else { println ("Lexing Error") ; sys.exit(-1) } 
   case c::cs => {
     val (r_simp, f_simp) = simp(der(c, r))
     inj(r, c, f_simp(lex_simp(r_simp, cs)))
   }
 }
-
-def ders_simp(cs: List[Char], r: Rexp) : Rexp = cs match {
-  case Nil => r
-  case c::cs => ders_simp(cs, simp(der(c, r))._1)
-} 
 
 def lexing_simp(r: Rexp, s: String) = env(lex_simp(r, s.toList))
 
@@ -192,26 +185,20 @@ def lexing_simp(r: Rexp, s: String) = env(lex_simp(r, s.toList))
 def PLUS(r: Rexp) = r ~ r.%
 val SYM = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | 
           "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | 
-          "w" | "x" | "y" | "z"  | "_" | "A" | "B" | "C" | "D" | "E" |
-           "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" |
-            "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | " W" | "X" | "Y" | "Z" | "_"
-
+          "w" | "x" | "y" | "z" | "T" | "_"
 val DIGIT = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 val ID = SYM ~ (SYM | DIGIT).%
 val NUM = PLUS(DIGIT)
 val KEYWORD: Rexp = "if" | "then" | "else" | "write" | "def" | "val"  |"Double" | "Int" | "Void" | "skip" | "print_string" | "new_line" | "print" | "print_star" | "print_int" | "print_char"
 val SEMI: Rexp = ";"
-val OP: Rexp = "=" | "==" | "-" | "+" | "*" | "!=" | "<" | ">" | "<=" | ">=" | "%" | "/" 
-val COLON: Rexp = ":"
-val DOT : Rexp = "."
+val OP: Rexp = "=" | "==" | "-" | "+" | "*" | "!=" | "<" | ">" | "<=" | ">=" | "%" | "/"
 val WHITESPACE = PLUS(" " | "\n" | "\t" | "\r")
 val RPAREN: Rexp = ")"
 val LPAREN: Rexp = "("
 val LBRACE: Rexp = "{"
 val RBRACE: Rexp = "}"
 val COMMA: Rexp = ","
-val NEXTLINE: Rexp = "\n"
-val ALL = SYM | DIGIT | OP | " "  | ";" | "\"" | "=" | "," | "(" | ")" | "{" | "}"
+val ALL = SYM | DIGIT | OP | " " | ":" | ";" | "\"" | "=" | "," | "(" | ")" | "{" | "}"
 val ALL2 = ALL | "\n"
 val COMMENT = ("/*" ~ ALL2.% ~ "*/") | ("//" ~ ALL.% ~ "\n")
 val PRINT_INT: Rexp = "print_int"
@@ -226,15 +213,8 @@ val FUN_REGS = (("k" $ KEYWORD) |
                   ("s" $ SEMI) | 
                   ("c" $ COMMA) |
                   ("pl" $ LPAREN) |
-                  ("co" $ COLON) |
                   ("pr" $ RPAREN) |
-                  ("d" $ DOT) |
-                  ("lb" $ LBRACE) |
-                  ("rb" $ RBRACE) |
-                  ("w" $ WHITESPACE) |
-                  ("nl" $ NEXTLINE) |
-                  ("com" $ COMMENT)
-
+                  ("w" $ (WHITESPACE | COMMENT)) 
                   ).%
 
 
@@ -246,7 +226,6 @@ val FUN_REGS = (("k" $ KEYWORD) |
 abstract class Token extends Serializable 
 case object T_SEMI extends Token
 case object T_COMMA extends Token
-case object T_COMMENT extends Token
 case object T_LPAREN extends Token
 case object T_RPAREN extends Token
 case class T_ID(s: String) extends Token
@@ -255,14 +234,10 @@ case class T_NUM(n: Int) extends Token
 case class T_KWD(s: String) extends Token
 case class T_STRING(s: String) extends Token
 case object T_LBRACE extends Token
-case object T_COLON extends Token
 case object T_RBRACE extends Token
-case object T_DOT extends Token
-case object T_NEXTLINE extends Token
-case object T_WHITESPACE extends Token
+
 
 val token : PartialFunction[(String, String), Token] = {
-  case ("com", _) => T_COMMENT
   case ("k", s) => T_KWD(s)
   case ("i", s) => T_ID(s)
   case ("o", s) => T_OP(s)
@@ -274,15 +249,16 @@ val token : PartialFunction[(String, String), Token] = {
   case ("pr", _) => T_RPAREN 
   case ("lb", _) => T_LBRACE
   case ("rb", _) => T_RBRACE
-  case ("co", _) => T_COLON
-  case ("d", _) => T_DOT
-  case ("nl", _) => T_NEXTLINE
+  
 }
 
 
 def tokenise(s: String) : List[Token] = {
-  lexing_simp(FUN_REGS, s).collect(token)
+  val tks = lexing_simp(FUN_REGS, s).collect(token)
+  if (tks.length != 0) tks
+  else { println (s"Tokenise Error") ; sys.exit(-1) }     
 }
+
 // pre-2.5.0 ammonite 
 // import ammonite.ops._
 
@@ -290,3 +266,7 @@ def tokenise(s: String) : List[Token] = {
 // import os._
 
 //@doc("Tokenising a file.")
+@main
+def main(fname: String) = {
+  println(tokenise(os.read(os.pwd / fname)))
+}

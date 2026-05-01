@@ -86,19 +86,8 @@ extension (t: Token) {
   def ~[S](q : => Parser[List[Token], S]) = new SeqParser[List[Token], Token, S](t, q)
 }
 
-case object FNumParser extends Parser[List[Token], Double] {
-  def parse(ts: List[Token]) = ts match {
-    case T_OP("-") :: T_NUM(n) :: T_DOT :: T_NUM(decimal) :: ts => Set((-s"$n.$decimal".toDouble, ts))
-    case T_NUM(n) :: T_DOT :: T_NUM(decimal) :: ts => Set((s"$n.$decimal".toDouble, ts))
-    case T_OP("-") :: T_NUM(n) :: T_DOT ::  ts =>Set((-n.toDouble, ts))
-    case T_NUM(n) :: T_DOT ::  ts =>Set((n.toDouble, ts))
-    case _ => Set()
-  }
-}
-
 case object NumParser extends Parser[List[Token], Int] {
   def parse(ts: List[Token]) = ts match {
-    case T_OP("-") :: T_NUM(n) :: ts=> Set((-n, ts))
     case T_NUM(n)::ts => Set((n, ts)) 
     case _ => Set ()
   }
@@ -118,14 +107,16 @@ abstract class Exp
 abstract class BExp 
 abstract class Decl 
 
+abstract class KExp
+abstract class KVal
+abstract class KStmt
 
 
 case class Print(exp: Exp) extends Exp
 case class NewLine(exp: Exp) extends Exp
 case object Skip extends Exp
 
-
-case class Def(name: String, args: List[(String, String)], ty: String, body: Exp) extends Decl
+case class Def(name: String, args: List[String], body: Exp) extends Decl
 case class Main(e: Exp) extends Decl
 
 case class Call(name: String, args: List[Exp]) extends Exp
@@ -133,23 +124,16 @@ case class If(a: BExp, e1: Exp, e2: Exp) extends Exp
 case class Write(e: Exp) extends Exp
 case class Var(s: String) extends Exp
 case class Num(i: Int) extends Exp
-case class FNum(i: Double) extends Exp
-case class ChConst(i: Int) extends Exp
 case class Aop(o: String, a1: Exp, a2: Exp) extends Exp
 case class Sequence(e1: Exp, e2: Exp) extends Exp
 case class Bop(o: String, a1: Exp, a2: Exp) extends BExp
 case class Block(statements: List[Exp]) extends Exp
 case class PrintString(value: String) extends Exp
 
-
-
-
-
 //case class Def(name: String, args: List[(String, String)], ty: String, body: Exp) extends Decl
 
 case class Const(name: String, v: Int) extends Decl
 case class FConst(name: String, x: Double) extends Decl
-
 
 
 
@@ -163,14 +147,6 @@ case object StrParser extends Parser[List[Token], String] {
 }
 
 // Grammar Rules for the Fun language
-// Grammar Rules for Assignments with Types
-
-// Type parser for simple types
-lazy val TypeParser: Parser[List[Token], String] =
-  (T_KWD("Double")).map(_ => "Double") ||
-  (T_KWD("Int")).map(_ => "Int") ||
-  (T_KWD("Void")).map(_ => "Void")
-
 
 // Arithmetic expressions
 lazy val Exp: Parser[List[Token], Exp] = 
@@ -186,9 +162,9 @@ lazy val T: Parser[List[Token], Exp] =
   (F ~ T_OP("/") ~ T).map{ case x ~ _ ~ z => Aop("/", x, z): Exp } || 
   (F ~ T_OP("%") ~ T).map{ case x ~ _ ~ z => Aop("%", x, z): Exp } || F
 lazy val F: Parser[List[Token], Exp] = 
-  (IdParser ~ T_LPAREN ~ ListParser(Exp, T_COMMA) ~ T_RPAREN).map{ case x ~ _ ~ z ~ _ => Call(x, z): Exp } ||
+  (IdParser ~ T_LPAREN ~ ListParser(Exp, T_COMMA) ~ T_RPAREN).map
+    { case x ~ _ ~ z ~ _ => Call(x, z): Exp } ||
   (T_LPAREN ~ Exp ~ T_RPAREN).map{ case _ ~ y ~ _ => y: Exp } || 
-  FNumParser.map { case x => FNum(x): Exp } ||
   IdParser.map{ case x => Var(x): Exp } || 
   NumParser.map{ case x => Num(x): Exp } ||
   (T_KWD("print") ~ Exp).map{ case _ ~ x => Print(x): Exp } ||
@@ -207,30 +183,14 @@ lazy val BExp: Parser[List[Token], BExp] =
   (Exp ~ T_OP("<=") ~ Exp).map{ case x ~ _ ~ z => Bop("<=", x, z): BExp } || 
   (Exp ~ T_OP("=>") ~ Exp).map{ case x ~ _ ~ z => Bop("<=", z, x): BExp }  
 
-lazy val AssignWithType: Parser[List[Token], Decl] =
-  (T_KWD("val") ~ IdParser ~ T_COLON ~ T_KWD("Int") ~ T_OP("=") ~ NumParser ).map{case _ ~ name ~ _ ~ _ ~ _ ~ value  => Const(name, value): Decl} ||
-  (T_KWD("val") ~ IdParser ~ T_COLON ~ T_KWD("Double") ~ T_OP("=") ~ FNumParser ).map{case _ ~ name ~ _ ~ _ ~ _ ~ value => FConst(name, value): Decl} 
-
-
-lazy val Param: Parser[List[Token], (String, String)] =(IdParser ~ T_COLON ~ TypeParser).map { case name ~ _ ~ ty => (name, ty) : (String, String) }
-
-lazy val ParamPair: Parser[List[Token], (String, String)] = (Param ~ T_COMMA).map {case w ~ _  => (w) :(String, String) }
-
-lazy val Params: Parser[List[Token], List[(String, String)]] = (ParamPair ~ Param).map { case w ~ end  => List(w , end) :  List[(String, String)]  }
-
-
-//case class Def(name: String, args: List[(String, String)], ty: String, body: Exp) extends Decl
 lazy val Defn: Parser[List[Token], Decl] =
-  (T_KWD("def") ~ IdParser ~ T_LPAREN ~ Params ~ T_RPAREN ~  TypeParser ~ T_OP("=") ~ Exp).map {case _ ~ name ~ _ ~ params ~ _ ~ typ ~ _ ~ body =>Def(name, params, typ, body): Decl} ||
-  (T_KWD("def") ~ IdParser ~ T_LPAREN ~ T_RPAREN ~ TypeParser ~ T_OP("=") ~ Exp).map {case _ ~ name ~ _ ~ _ ~  typ ~  _ ~ body =>Def(name, List((" "," ")) , typ, body): Decl}
-
+   (T_KWD("def") ~ IdParser ~ T_LPAREN ~ ListParser(IdParser, T_COMMA) ~ T_RPAREN ~ T_OP("=") ~ Exp).map{ case _ ~ y ~ _ ~ w ~ _ ~ _ ~ r => Def(y, w, r): Decl }
 
 lazy val Prog: Parser[List[Token], List[Decl]] =
-  (Defn ~ T_SEMI ~ Prog).map {case x ~ _ ~ z => x :: z : List[Decl]} ||
-  (AssignWithType ~ T_SEMI ~ Prog).map {case x ~ _ ~ z => x :: z : List[Decl]} ||
-  (AssignWithType ~ T_SEMI).map {case x ~ _  => List(x): List[Decl]} ||
-  (Exp.map((s) => List(Main(s)) : List[Decl])) 
-
+  (Defn ~ T_SEMI ~ Prog).map {
+    case x ~ _ ~ z => x :: z : List[Decl]
+  } ||
+  (Exp.map((s) => List(Main(s)) : List[Decl]))
 
 
 // Reading tokens and Writing parse trees
@@ -245,19 +205,10 @@ def parse_tks(tks: List[Token]) : List[Decl] =
   Prog.parse_single(tks)
 
 //@doc("Parses a file.")
-val temp = """
-val Ymin: Double = -1.3;
-val Ymax: Double =  1.3;
-val Ystep: Double = 0.05;  
-
-val Xmin: Double = -2.1;
-val Xmax: Double =  1.1;
-val Xstep: Double = 0.02;  
-
-val Maxiters: Int = 1000;
-"""
-val tks = tokenise(temp)
-println(tks)
-println(parse_tks(tks))
+@main
+def main(fname: String) : Unit = {
+  val tks = tokenise(os.read(os.pwd / fname))
+  println(parse_tks(tks))
+}
 
 

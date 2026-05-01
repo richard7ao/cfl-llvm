@@ -193,12 +193,12 @@ val ID = SYM ~ (SYM | DIGIT).%
 val NUM = PLUS(DIGIT)
 val KEYWORD : Rexp = "if" | "then" | "else" | "write" | "def" | "val" | "Double" | "Int" | "Void"
 val SEMI: Rexp = ";"
-val OP: Rexp = "=" | "==" | "-" | "+" | "*" | "!=" | "<" | ">" | "<=" | ">=" | "%" | "/" | ":" 
+val OP: Rexp = "=" | "==" | "-" | "+" | "*" | "!=" | "<" | ">" | "<=" | ">=" | "%" | "/"
 val WHITESPACE = PLUS(" " | "\n" | "\t" | "\r")
 val RPAREN: Rexp = ")"
 val LPAREN: Rexp = "("
 val COMMA: Rexp = ","
-val ALL = SYM | DIGIT | OP | " " | ";" | "\"" | "=" | "," | "(" | ")"
+val ALL = SYM | DIGIT | OP | " " | ":" | ";" | "\"" | "=" | "," | "(" | ")"
 val ALL2 = ALL | "\n"
 val COMMENT = ("/*" ~ ALL2.% ~ "*/") | ("//" ~ ALL.% ~ "\n")
 
@@ -252,6 +252,7 @@ def tokenise(s: String) : List[Token] = {
 // import os._
 
 //@doc("Tokenising a file.")
-
-println(tokenise("val Ymin"))
-
+@main
+def main(fname: String) = {
+  println(tokenise(os.read(os.pwd / fname)))
+}

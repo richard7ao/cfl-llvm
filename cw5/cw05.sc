@@ -1,41 +1,11 @@
 // CW5
 
-import $file.cw02, cw02._
-import $file.cw03, cw03._
+
 // Abstract Syntax Trees for the typed Fun-language
 // (this can be part of the parser file, if mor convenient)
+import $file.cw02, cw02._
+import $file.cw03, cw03._
 
-import $file.fun_tokens, fun_tokens._
-import $file.fun_parser, fun_parser._ 
-
-
-abstract class KExp
-abstract class KVal
-abstract class KStmt
-case class KVar(s: String , ty: Ty = "UNDEF") extends KVal
-case class KVar(s: String) extends KVal
-case class KNum(i: Int) extends KVal
-case class Kop(o: String, v1: KVal, v2: KVal) extends KVal
-case class KCall(o: String, vrs: List[KVal]) extends KVal
-case class KWrite(v: KVal) extends KVal
-
-case class KLet(x: String, e1: KVal, e2: KExp) extends KExp {
-  override def toString = s"LET $x = $e1 in \n$e2" 
-}
-case class KIf(x1: String, e1: KExp, e2: KExp) extends KExp {
-  def pad(e: KExp) = e.toString.replaceAll("(?m)^", "  ")
-
-  override def toString = 
-     s"IF $x1\nTHEN\n${pad(e1)}\nELSE\n${pad(e2)}"
-}
-case class KReturn(v: KVal) extends KExp
-// for generating new labels
-var counter = -1
-
-def Fresh(x: String) = {
-  counter += 1
-  x ++ "_" ++ counter.toString()
-}
 
 
 // typing
@@ -48,176 +18,34 @@ val initialEnv = Map[String, Ty]("skip" -> "Void", "print_int" -> "Void", "print
 
 val typeConversion = Map("Int" -> "i32", "Double" -> "double", "Void" -> "void")
 
-def draw_vals(vs: List[KVal], prefix: String) : String = {
-  val vsi = vs.iterator
-  vsi.map(v => draw_val(v, prefix, vsi.hasNext)).mkString 
-}
-
-def draw_val(k: KVal, prefix: String, more: Boolean) : String = {
-  val full_prefix = s"$prefix${if more then "├" else "└"}"
-  val childPrefix = s"$prefix${if more then "│" else ""}  "
-  s"\n${full_prefix}" ++ 
-  (k match {
-    case KVar(x) => x
-    case KNum(n) => n.toString
-    case Kop(op, v1 , v2) => s"KOp($op) ${draw_vals(List(v1, v2), childPrefix)}" 
-    case KCall(nme, as) => s"KCall($nme) ${draw_vals(as, childPrefix)}" 
-    case KWrite(v) => s"KWrite ${draw_val(v, childPrefix, false)}" 
-  })
-}
-
-def draw(k: KVal) = "│" ++ draw_val(k, "", false)
 
 def typ_val(v: KVal, ts: TyEnv): KVal = v match {
-  case KVar(s, ty) =>
-    ts.get(s) match {
-      case Some(existingType) => KVar(s, existingType)
-      case None =>
-        val updatedEnv = ts + (s -> ty)
-        KVar(s, ty)
-    }
-  case KNum(_) => v 
-  case Kop(op, v1, v2) =>
-    val typedV1 = typ_val(v1, ts)
-    val typedV2 = typ_val(v2, ts)
-    Kop(op, typedV1, typedV2)
-  case _ => v 
+  case Num(_) => v 
+  case FNum(_) => v  
+  case ChConst(_) => v 
 }
 
-def typ_exp(a: KExp, ts: TyEnv): KExp = a match {
-  case KReturn(v) =>
-    val typedV = typ_val(v, ts)
-    KReturn(typedV)
-  case KLet(x, v, e) =>
-    val typedV = typ_val(v, ts)
-    val updatedEnv = ts + (x -> typedV.getType) 
-    val typedE = typ_exp(e, updatedEnv)
-    KLet(x, typedV, typedE)
-  case KIf(x, e1, e2) =>
+def typ_exp(e: KExp, ts: TyEnv): KExp = e match {
+  case Var(s) => ts
+  case Num(_) | FNum(_) | ChConst(_) => e  
+  case Aop(op, a1, a2) =>
+    val typedA1 = typ_val(a1, ts)
+    val typedA2 = typ_val(a2, ts)
+    Aop(op, typedA1, typedA2)
+  case Bop(op, a1, a2) =>
+    val typedA1 = typ_val(a1, ts)
+    val typedA2 = typ_val(a2, ts)
+    Bop(op, typedA1, typedA2)
+  case Sequence(e1, e2) =>
     val typedE1 = typ_exp(e1, ts)
     val typedE2 = typ_exp(e2, ts)
-    KIf(x, typedE1, typedE2)
-  case _ => a 
+    Sequence(typedE1, typedE2)
 }
 
 
-def CPS(e: Exp)(k: KVal => KExp) : KExp = e match {
-  case Var(s) => k(KVar(s)) 
-  case Num(i) => k(KNum(i))
-  case Aop(o, e1, e2) => {
-    val z = Fresh("tmp")
-    CPS(e1)(y1 => 
-      CPS(e2)(y2 => KLet(z, Kop(o, y1, y2), k(KVar(z)))))
-  }
-  case If(Bop(o, b1, b2), e1, e2) => {
-    val z = Fresh("tmp")
-    CPS(b1)(y1 => 
-      CPS(b2)(y2 => 
-        KLet(z, Kop(o, y1, y2), KIf(z, CPS(e1)(k), CPS(e2)(k)))))
-  }
-  case Call(name, args) => {
-    def aux(args: List[Exp], vs: List[KVal]) : KExp = args match {
-      case Nil => {
-          val z = Fresh("tmp")
-          KLet(z, KCall(name, vs), k(KVar(z)))
-      }
-      case e::es => CPS(e)(y => aux(es, vs ::: List(y)))
-    }
-    aux(args, Nil)
-  }
-  case Sequence(e1, e2) => 
-    CPS(e1)(_ => CPS(e2)(y2 => k(y2)))
-  case Write(e) => {
-    val z = Fresh("tmp")
-    CPS(e)(y => KLet(z, KWrite(y), k(KVar(z))))
-  }
-}   
 
-//initial continuation
-def CPSi(e: Exp) = CPS(e)(KReturn)
+
 // prelude
-
-
-
-def compile_aexp(a: AExp, env : Env) : String = a match {
-  case Num(i) => i"ldc $i"
-  case Var(s) => i"iload ${env(s)} \t\t; $s"
-  case Aop(op, a1, a2) => 
-    compile_aexp(a1, env) ++ compile_aexp(a2, env) ++ compile_op(op)
-}
-
-def compile_bexp(b: BExp, env : Env, jmp: String) : String = b match {
-  case Bop("==", a1, a2) => 
-    compile_exp(a1, env) ++ compile_exp(a2, env) ++ i"if_icmpne $jmp"
-  case Bop("!=", a1, a2) => 
-    compile_exp(a1, env) ++ compile_exp(a2, env) ++ i"if_icmpeq $jmp"
-  case Bop("<", a1, a2) => 
-    compile_exp(a1, env) ++ compile_exp(a2, env) ++ i"if_icmpge $jmp"
-  case Bop("<=", a1, a2) => 
-    compile_exp(a1, env) ++ compile_exp(a2, env) ++ i"if_icmpgt $jmp"
-}
-
-
-// mathematical and boolean operations
-def compile_op(op: String) = op match {
-  case "+" => "add i32 "
-  case "*" => "mul i32 "
-  case "-" => "sub i32 "
-  case "/" => "sdiv i32 "
-  case "%" => "srem i32 "
-  case "==" => "icmp eq i32 "
-  case "<=" => "icmp sle i32 "     // signed less or equal
-  case "<"  => "icmp slt i32 "     // signed less than
-}
-
-
-def compile_dop (op: String) = op match {
-case "+" => "fadd double "
-case "*" => "fmul double "
-case "-" => "fsub double "
-case "==" => "fcmp oeq double "
-case "!=" => "fcmp one double "
-case "<=" => "fcmp ole double "
-case "<" => "fcmp olt double "
-}
-
-
-// compile K values
-def compile_val(v: KVal) : String = v match {
-  case KNum(i) => s"$i"
-  case KVar(s) => s"%$s"
-  case Kop(op, x1, x2) => 
-    s"${compile_op(op)} ${compile_val(x1)}, ${compile_val(x2)}"
-  case KCall(x1, args) => 
-    s"call i32 @$x1 (${args.map(compile_val).mkString("i32 ", ", i32 ", "")})"
-  case KWrite(x1) =>
-    s"call i32 @printInt (i32 ${compile_val(x1)})"
-}
-
-// compile K expressions
-def compile_exp(a: KExp) : String = a match {
-  case KReturn(v) =>
-    i"ret i32 ${compile_val(v)}"
-  case KLet(x: String, v: KVal, e: KExp) => 
-    i"%$x = ${compile_val(v)}" ++ compile_exp(e)
-  case KIf(x, e1, e2) => {
-    val if_br = Fresh("if_branch")
-    val else_br = Fresh("else_branch")
-    i"br i1 %$x, label %$if_br, label %$else_br" ++
-    l"\n$if_br" ++
-    compile_exp(e1) ++
-    l"\n$else_br" ++ 
-    compile_exp(e2)
-  }
-}
-
-
-def compile_stmt(s: Stmt, env: Env) : (String, Env) = s match {
-  case Skip => ("", env)
-  case Assign(x, a) => 
-}
-
-print("%d\n", i)
 val prelude = """
 declare i32 @printf(i8*, ...)
 
@@ -264,55 +92,219 @@ define void @skip() #0 {
 ; END OF BUILT-IN FUNCTIONS (prelude)
 """
 
-// compile function for declarations and main
-def compile_decl(d: Decl) : String = d match {
-  case Def(name, args, body) => { 
-    m"define i32 @$name (${args.mkString("i32 %", ", i32 %", "")}) {" ++
-    compile_exp(CPSi(body)) ++
-    m"}\n"
-  }
-  case Main(body) => {
-    m"define i32 @main() {" ++
-    compile_exp(CPS(body)(_ => KReturn(KNum(0)))) ++
-    m"}\n"
-  }
+
+
+// calculating the maximal needed stack size
+def max_stack_exp(e: Exp): Int = e match {
+  case Call(_, args) => args.map(max_stack_exp).sum
+  case If(a, e1, e2) => 
+    max_stack_bexp(a) + (List(max_stack_exp(e1), max_stack_exp(e2)).max)
+  case Write(e) => max_stack_exp(e) + 1
+  case Var(_) => 1
+  case Num(_) => 1
+  case Aop(_, a1, a2) => max_stack_exp(a1) + max_stack_exp(a2)
+  case Sequence(e1, e2) => List(max_stack_exp(e1), max_stack_exp(e2)).max
+}
+
+def max_stack_bexp(e: BExp): Int = e match {
+  case Bop(_, a1, a2) => max_stack_exp(a1) + max_stack_exp(a2)
+}
+
+// compiler - built-in functions 
+// copied from http://www.ceng.metu.edu.tr/courses/ceng444/link/jvm-cpm.html
+//
+
+val library = """
+.class public XXX.XXX
+.super java/lang/Object
+
+.method public static write(I)V 
+    .limit locals 1 
+    .limit stack 2 
+    getstatic java/lang/System/out Ljava/io/PrintStream; 
+    iload 0
+    invokevirtual java/io/PrintStream/println(I)V
+    return 
+.end method
+
+"""
+
+// for generating new labels
+var counter = -1
+
+def Fresh(x: String) = {
+  counter += 1
+  x ++ "_" ++ counter.toString()
+}
+
+// convenient string interpolations for
+// generating instructions, labels etc
+import scala.language.implicitConversions
+import scala.language.reflectiveCalls
+
+// convenience for code-generation (string interpolations)
+extension (sc: StringContext) {
+  def i(args: Any*): String = "   " ++ sc.s(args:_*) ++ "\n"  // instructions
+  def l(args: Any*): String = sc.s(args:_*) ++ ":\n"          // labels
+  def m(args: Any*): String = sc.s(args:_*) ++ "\n"           // methods
+}
+
+// variable / index environments
+type Env = Map[String, Int]
+
+def compile_op(op: String) = op match {
+  case "+" => i"iadd"
+  case "-" => i"isub"
+  case "*" => i"imul"
+  case "/" => i"idiv"
+  case "%" => i"irem"
 }
 
 
-// main compiler functions
-def compile(prog: List[Decl]) : String = 
-  prelude ++ (prog.map(compile_decl).mkString)
+// fun_compile expressions
+def compile_exp(a: Exp, env: Env) : String = a match {
+  case Num(i) => i"ldc $i"
+  case Var(s) => i"iload ${env(s)}"
+  case Aop(op, a1, a2) => 
+    compile_exp(a1, env) ++ compile_exp(a2, env) ++ compile_op(op)
+  case If(b, a1, a2) => {
+    val if_else = Fresh("If_else")
+    val if_end = Fresh("If_end")
+    compile_bexp(b, env, if_else) ++
+    compile_exp(a1, env) ++
+    i"goto $if_end" ++
+    l"$if_else" ++
+    compile_exp(a2, env) ++
+    l"$if_end"
+  }
+  case Call(name, args) => {
+    val is = "I" * args.length
+    args.map(a => compile_exp(a, env)).mkString ++
+    i"invokestatic XXX/XXX/$name($is)I"
+  }
+  case Sequence(a1, a2) => {
+    compile_exp(a1, env) ++ i"pop" ++ compile_exp(a2, env)
+  }
+  case Write(a1) => {
+    compile_exp(a1, env) ++
+    i"dup" ++
+    i"invokestatic XXX/XXX/write(I)V"
+  }
+}
+
+// fun_compile boolean expressions
+def compile_bexp(b: BExp, env : Env, jmp: String) : String = b match {
+  case Bop("==", a1, a2) => 
+    compile_exp(a1, env) ++ compile_exp(a2, env) ++ i"if_icmpne $jmp"
+  case Bop("!=", a1, a2) => 
+    compile_exp(a1, env) ++ compile_exp(a2, env) ++ i"if_icmpeq $jmp"
+  case Bop("<", a1, a2) => 
+    compile_exp(a1, env) ++ compile_exp(a2, env) ++ i"if_icmpge $jmp"
+  case Bop("<=", a1, a2) => 
+    compile_exp(a1, env) ++ compile_exp(a2, env) ++ i"if_icmpgt $jmp"
+}
+
+// fun_compile functions and declarations
+def compile_decl(d: Decl) : String = d match {
+  case Def(name, args, a) => { 
+    val env = args.zipWithIndex.toMap
+    val is = "I" * args.length
+    m".method public static $name($is)I" ++
+    m".limit locals ${args.length}" ++
+    m".limit stack ${1 + max_stack_exp(a)}" ++
+    l"${name}_Start" ++   
+    compile_exp(a, env) ++
+    i"ireturn" ++
+    m".end method\n"
+  }
+  case Main(a) => {
+    m".method public static main([Ljava/lang/String;)V" ++
+    m".limit locals 1" ++
+    m".limit stack ${1 + max_stack_exp(a)}" ++
+    compile_exp(a, Map()) ++
+    i"invokestatic XXX/XXX/write(I)V" ++
+    i"return" ++
+    m".end method\n"
+  }
+}
+
+// the main compilation function
+def fun_compile(prog: List[Decl], class_name: String) : String = {
+  val instructions = prog.map(compile_decl).mkString
+  (library + instructions).replaceAllLiterally("XXX", class_name)
+}
+
+
+
+// pre-2.5.0 ammonite 
+// import ammonite.ops._
+
+// post 2.5.0 ammonite
+import os._
+
+def compile_to_file(prog: List[Decl], class_name: String) : Unit = 
+  write.over(pwd / s"$class_name.j", fun_compile(prog, class_name))  
+
+def compile_and_run(prog: List[Decl], class_name: String) : Unit = {
+  println(s"Start of compilation")
+  compile_to_file(prog, class_name)
+  println(s"generated $class_name.j file")
+  os.proc("java", "-jar", "jasmin.jar", s"$class_name.j").call()
+  println(s"generated $class_name.class file")
+  println(s"Run program")
+  os.proc("java", s"${class_name}/${class_name}").call(stdout = os.Inherit)
+  println(s"done.")
+}
+
+
+// An example program (two versions of factorial)
+//
+// def fact(n) = 
+//    if n == 0 then 1 else n * fact(n - 1);
+//
+// def facT(n, acc) = 
+//    if n == 0 then acc else facT(n - 1, n * acc);
+// 
+// fact(10) ; facT(10, 1)
+// 
+
+
+val test_prog = 
+  List(Def("fact", List("n"),
+         If(Bop("==",Var("n"),Num(0)),
+            Num(1),
+            Aop("*",Var("n"),
+                    Call("fact",List(Aop("-",Var("n"),Num(1))))))),
+
+       Def("facT",List("n", "acc"),
+         If(Bop("==",Var("n"),Num(0)),
+            Var("acc"),
+            Call("facT",List(Aop("-",Var("n"),Num(1)), 
+                             Aop("*",Var("n"),Var("acc")))))),
+
+       Main(Sequence(Write(Call("fact",List(Num(10)))),
+                     Write(Call("facT",List(Num(10), Num(1)))))))
+
+// prints out the JVM instructions for the factorial example
+@main
+def test() = 
+  println(fun_compile(test_prog, "fact"))
+
 
 @main
 def main(fname: String) = {
     val path = os.pwd / fname
-    val file = fname.stripSuffix("." ++ path.ext)
+    val class_name = fname.stripSuffix("." ++ path.ext)
     val tks = tokenise(os.read(path))
     val ast = parse_tks(tks)
-    println(compile(ast))
-}
-
-@main
-def write(fname: String) = {
-    val path = os.pwd / fname
-    val file = fname.stripSuffix("." ++ path.ext)
-    val tks = tokenise(os.read(path))
-    val ast = parse_tks(tks)
-    val code = compile(ast)
-    os.write.over(os.pwd / (file ++ ".ll"), code)
+    println(fun_compile(ast, class_name))
 }
 
 @main
 def run(fname: String) = {
     val path = os.pwd / fname
-    val file = fname.stripSuffix("." ++ path.ext)
-    write(fname)  
-    os.proc("llc", "-filetype=obj", file ++ ".ll").call()
-    os.proc("gcc", file ++ ".o", "-o", file ++ ".bin").call()
-    os.proc(os.pwd / (file ++ ".bin")).call(stdout = os.Inherit)
-    println(s"done.")
+    val class_name = fname.stripSuffix("." ++ path.ext)
+    val tks = tokenise(os.read(path))
+    val ast = parse_tks(tks)
+    compile_and_run(ast, class_name)
 }
-
-// main compilation function
-
-def fun_compile(prog: List[Decl]) : String = ???
