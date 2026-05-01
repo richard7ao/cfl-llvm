@@ -21,8 +21,8 @@ case class KCall(o: String, vrs: List[KVal]) extends KVal
 case class KFNum(i: Double) extends KVal
 case class KWrite(v: KVal) extends KVal
 case class KStringConst(s: String) extends KVal
-case class KConst(s: String) extends KVal
-case class KFConst(s: String) extends KVal
+case class KConst(s: String, i :Int) extends KVal
+case class KFConst(s: String, i :Double) extends KVal
 
 case class KLet(x: String, e1: KVal, e2: KExp) extends KExp {
   override def toString = s"LET $x = $e1 in \n$e2" 
@@ -152,9 +152,9 @@ def compile_val(v: KVal) : String = v match {
   case KNum(i) => s"$i"
   case KVar(s,ty) => s"%$s"
   case KConst(a,b) => Fresh("%tmp_")++ s" = load i32, i32* @$a"
-  case KConst(a,b) => Fresh("%tmp_")++ s" = load double, double* @$name"
+  case KFConst(name,b) => Fresh("%tmp_")++ s" = load double, double* @$name"
   case Kop(op, x1, x2) => if( kvalType(x1)== "double"){s"${compile_dop(op)} ${compile_val(x1)}, ${compile_val(x2)}"} else {s"${compile_op(op)} ${compile_val(x1)}, ${compile_val(x2)}"}
-  case KCall(x1, args,ty) => 
+  case KCall(x1, args) => 
     s"call i32 @$x1 (${args.map(compile_val).mkString("i32 ", ", i32 ", "")})"
   case KWrite(x1) =>
     s"call i32 @printInt (i32 ${compile_val(x1)})"
