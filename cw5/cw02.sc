@@ -199,7 +199,7 @@ val SYM = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" |
 val DIGIT = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 val ID = SYM ~ (SYM | DIGIT).%
 val NUM = PLUS(DIGIT)
-val KEYWORD: Rexp = "if" | "then" | "else" | "write" | "def" | "val"  |"Double" | "Int" | "Void" | "skip" | "print_string" | "new_line" | "print" | "print_star" | "print_int" | "print_char"
+val KEYWORD: Rexp = "if" | "then" | "else" | "write" | "def" | "val"  |"Double" | "Int" | "Void" | "skip"// | "print_string" //| "new_line" //| "print" | "print_star" | "print_int" | "print_char"
 val SEMI: Rexp = ";"
 val OP: Rexp = "=" | "==" | "-" | "+" | "*" | "!=" | "<" | ">" | "<=" | ">=" | "%" | "/" 
 val COLON: Rexp = ":"
@@ -211,9 +211,9 @@ val LBRACE: Rexp = "{"
 val RBRACE: Rexp = "}"
 val COMMA: Rexp = ","
 val NEXTLINE: Rexp = "\n"
-val ALL = SYM | DIGIT | OP | " "  | ";" | "\"" | "=" | "," | "(" | ")" | "{" | "}"
+val ALL = SYM | DIGIT | OP | " "  | ";" | "\"" | "=" | "," | "(" | ")" | "{" | "}" | "\'"
 val ALL2 = ALL | "\n"
-val COMMENT = ("/*" ~ ALL2.% ~ "*/") | ("//" ~ ALL.% ~ "\n")
+val COMMENT = ("/*" ~ ALL2.% ~ "*/") | ("//" ~ ALL.% ~ "\n") 
 val PRINT_INT: Rexp = "print_int"
 val PRINT_CHAR: Rexp = "print_char"
 val PRINT_STAR: Rexp = "print_star"
@@ -233,7 +233,7 @@ val FUN_REGS = (("k" $ KEYWORD) |
                   ("rb" $ RBRACE) |
                   ("w" $ WHITESPACE) |
                   ("nl" $ NEXTLINE) |
-                  ("com" $ COMMENT)
+                  ("com" $ COMMENT) 
 
                   ).%
 
@@ -262,7 +262,6 @@ case object T_NEXTLINE extends Token
 case object T_WHITESPACE extends Token
 
 val token : PartialFunction[(String, String), Token] = {
-  case ("com", _) => T_COMMENT
   case ("k", s) => T_KWD(s)
   case ("i", s) => T_ID(s)
   case ("o", s) => T_OP(s)

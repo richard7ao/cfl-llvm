@@ -5,9 +5,6 @@ import $file.cw03, cw03._
 // Abstract Syntax Trees for the typed Fun-language
 // (this can be part of the parser file, if mor convenient)
 
-import $file.fun_tokens, fun_tokens._
-import $file.fun_parser, fun_parser._ 
-
 
 abstract class KExp
 abstract class KVal
@@ -315,4 +312,4 @@ def run(fname: String) = {
 
 // main compilation function
 
-def fun_compile(prog: List[Decl]) : String = ???
+def fun_compile(prog: List[Decl]) : String = prelude ++ (prog.map(compile_decl).mkString)
