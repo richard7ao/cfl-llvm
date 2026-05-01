@@ -171,16 +171,7 @@ lazy val TypeParser: Parser[List[Token], String] =
   (T_KWD("Int")).map(_ => "Int") ||
   (T_KWD("Void")).map(_ => "Void")
 
-case object TypeParser extends Parser[List[Token], String]{
-  def parse(ls: List[Token])= {
-    ls match{
-      case T_COLON :: T_KWD("Double"):: ts => Set(("Double",ts))
-      case T_COLON :: T_KWD("Int"):: ts => Set(("Int",ts))
-      case T_COLON :: T_KWD("String"):: ts => Set(("String",ts))
-      case T_COLON :: T_KWD("Void"):: ts => Set(("Void",ts))
-    }
-  }
-}
+
 // Arithmetic expressions
 lazy val Exp: Parser[List[Token], Exp] = 
   (T_KWD("if") ~ BExp ~ T_KWD("then") ~ Exp ~ T_KWD("else") ~ Exp).map{ case _ ~ x ~ _ ~ y ~ _ ~ z => If(x, y, z): Exp } ||
@@ -198,7 +189,6 @@ lazy val F: Parser[List[Token], Exp] =
   (IdParser ~ T_LPAREN ~ ListParser(Exp, T_COMMA) ~ T_RPAREN).map{ case x ~ _ ~ z ~ _ => Call(x, z): Exp } ||
   (T_LPAREN ~ Exp ~ T_RPAREN).map{ case _ ~ y ~ _ => y: Exp } || 
   FNumParser.map { case x => FNum(x): Exp } ||
-  TypeParser.map {case x => Type(x):Exp} ||
   IdParser.map{ case x => Var(x): Exp } || 
   NumParser.map{ case x => Num(x): Exp } ||
   (T_KWD("print") ~ Exp).map{ case _ ~ x => Print(x): Exp } ||
@@ -222,13 +212,17 @@ lazy val AssignWithType: Parser[List[Token], Decl] =
   (T_KWD("val") ~ IdParser ~ T_COLON ~ T_KWD("Double") ~ T_OP("=") ~ FNumParser ).map{case _ ~ name ~ _ ~ _ ~ _ ~ value => FConst(name, value): Decl} 
 
 
+lazy val Param: Parser[List[Token], (String, String)] =(IdParser ~ T_COLON ~ TypeParser).map { case name ~ _ ~ ty => (name, ty) : (String, String) }
+
+lazy val ParamPair: Parser[List[Token], (String, String)] = (Param ~ T_COMMA).map {case w ~ _  => (w) :(String, String) }
+
+lazy val Params: Parser[List[Token], List[(String, String)]] = (ParamPair ~ Param).map { case w ~ end  => List(w , end) :  List[(String, String)]  }
 
 
 //case class Def(name: String, args: List[(String, String)], ty: String, body: Exp) extends Decl
 lazy val Defn: Parser[List[Token], Decl] =
-  (T_KWD("def") ~ IdParser ~ T_LPAREN ~ ListParser(IdParser, TypeParser, T_COMMA) ~ T_RPAREN ~  TypeParser ~ T_OP("=") ~ Exp).map {case _ ~ name ~ _ ~ params ~ _ ~ typ ~ _ ~ body =>Def(name, params, typ, body): Decl} ||
+  (T_KWD("def") ~ IdParser ~ T_LPAREN ~ Params ~ T_RPAREN ~  TypeParser ~ T_OP("=") ~ Exp).map {case _ ~ name ~ _ ~ params ~ _ ~ typ ~ _ ~ body =>Def(name, params, typ, body): Decl} ||
   (T_KWD("def") ~ IdParser ~ T_LPAREN ~ T_RPAREN ~ TypeParser ~ T_OP("=") ~ Exp).map {case _ ~ name ~ _ ~ _ ~  typ ~  _ ~ body =>Def(name, List((" "," ")) , typ, body): Decl}
-
 
 
 lazy val Prog: Parser[List[Token], List[Decl]] =
