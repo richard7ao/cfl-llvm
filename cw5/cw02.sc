@@ -197,6 +197,7 @@ val SYM = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" |
             "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | " W" | "X" | "Y" | "Z" | "_" | "\'" | "\\n"
 
 val DIGIT = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+//val CHAR = ("\'" ~ ALL.% ~ "\'") 
 val ID = SYM ~ (SYM | DIGIT).%
 val NUM = PLUS(DIGIT)
 val KEYWORD: Rexp = "if" | "then" | "else" | "write" | "def" | "val"  |"Double" | "Int" | "Void" | "skip" //| "print_string" | "new_line" | "print" | "print_star" | "print_int" | "print_char"

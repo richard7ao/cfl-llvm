@@ -203,7 +203,6 @@ lazy val T: Parser[List[Token], Exp] =
   (F ~ T_OP("/") ~ T).map{ case x ~ _ ~ z => Aop("/", x, z): Exp } || 
   (F ~ T_OP("%") ~ T).map{ case x ~ _ ~ z => Aop("%", x, z): Exp } || F
 lazy val F: Parser[List[Token], Exp] = 
-  (IdParser ~ T_LPAREN ~ ListParser(Exp, T_COMMA) ~ T_RPAREN ~ T_SEMI).map{ case x ~ _ ~ z ~ _ ~ _=> Call(x, z): Exp } ||
   (IdParser ~ T_LPAREN ~ ListParser(Exp, T_COMMA) ~ T_RPAREN).map{ case x ~ _ ~ z ~ _ => Call(x, z): Exp } ||
   (IdParser ~ T_LPAREN  ~ T_RPAREN~ T_SEMI).map{ case x ~ _ ~ _ ~_=> Call(x, List()): Exp } ||
   (IdParser ~ T_LPAREN  ~ T_RPAREN).map{ case x ~ _ ~ _ => Call(x, List()): Exp } ||
@@ -255,17 +254,16 @@ def parse_tks(tks: List[Token]) : List[Decl] =
 val temp = """
 // Towers of Hanoi in Fun
 
-def hanoi(n: Int, a: Int, b: Int, c: Int) : Void =
-  if n != 0 then {
+def hanoi(n: Int, a: Int, b: Int, c: Int) : Void = {
     hanoi(n - 1, a, c, b);
     print_int(a);
-    print_char('-'); print_char('>'); // prints out "->"
+    print_char('-');
+    print_char('>'); 
     print_int(b);
     print_char('\n');
     hanoi(n - 1, c, b, a)
-  } else skip;
-
-hanoi(4,1,2,3)
+    };
+    hanoi(4,1,2,3)
 
  
 """
@@ -274,16 +272,15 @@ val sa = """
 
 // Towers of Hanoi in Fun
 
-def hanoi(n: Int, a: Int, b: Int, c: Int) : Void =
-  if n != 0 then {
+def hanoi(n: Int, a: Int, b: Int, c: Int) : Void = 1+1;
     hanoi(n - 1, a, c, b);
     print_int(a);
     print_char('-');
     print_char('>'); 
     print_int(b);
     print_char('\n');
-    hanoi(n - 1, c, b, a)
-  } else 1+1;
+    hanoi(n - 1, c, b, a);
+
 
 hanoi(4,1,2,3)
 
