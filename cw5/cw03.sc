@@ -190,6 +190,7 @@ case object TypeParser extends Parser[List[Token], String]{
 
 // Arithmetic expressions
 lazy val Exp: Parser[List[Token], Exp] = 
+  (T_LPAREN ~ Exp ~ T_RPAREN).map{ case _ ~ y ~ _ => y: Exp } || 
   (T_KWD("if") ~ BExp ~ T_KWD("then") ~ Exp ~ T_KWD("else") ~ Exp).map{ case _ ~ x ~ _ ~ y ~ _ ~ z => If(x, y, z): Exp } ||
   (M ~ T_SEMI ~ Exp).map{ case x ~ _ ~ y => Sequence(x, y): Exp } || M
 lazy val M: Parser[List[Token], Exp] =
@@ -206,7 +207,6 @@ lazy val F: Parser[List[Token], Exp] =
   (IdParser ~ T_LPAREN ~ ListParser(Exp, T_COMMA) ~ T_RPAREN).map{ case x ~ _ ~ z ~ _ => Call(x, z): Exp } ||
   (IdParser ~ T_LPAREN  ~ T_RPAREN~ T_SEMI).map{ case x ~ _ ~ _ ~_=> Call(x, List()): Exp } ||
   (IdParser ~ T_LPAREN  ~ T_RPAREN).map{ case x ~ _ ~ _ => Call(x, List()): Exp } ||
-  (T_LPAREN ~ Exp ~ T_RPAREN).map{ case _ ~ y ~ _ => y: Exp } || 
   FNumParser.map { case x => FNum(x): Exp } ||
   IdParser.map{ case x => Var(x): Exp } || 
   NumParser.map{ case x => Num(x): Exp } ||
@@ -220,7 +220,7 @@ lazy val BExp: Parser[List[Token], BExp] =
   (Exp ~ T_OP("<") ~ Exp) .map{ case x ~ _ ~ z => Bop("<",  x, z): BExp } || 
   (Exp ~ T_OP(">") ~ Exp) .map{ case x ~ _ ~ z => Bop("<",  z, x): BExp } || 
   (Exp ~ T_OP("<=") ~ Exp).map{ case x ~ _ ~ z => Bop("<=", x, z): BExp } || 
-  (Exp ~ T_OP("=>") ~ Exp).map{ case x ~ _ ~ z => Bop("<=", z, x): BExp }  
+  (Exp ~ T_OP("=>") ~ Exp).map{ case x ~ _ ~ z => Bop("=>", z, x): BExp }  
 
 
 
@@ -252,41 +252,33 @@ def parse_tks(tks: List[Token]) : List[Decl] =
 
 //@doc("Parses a file.")
 val temp = """
-// Towers of Hanoi in Fun
 def hanoi(n: Int, a: Int, b: Int, c: Int) : Void =
   if n != 0 then {
-    hanoi(n - 1, a, c, b);
-    print_int(a);
-    print_char('-'); print_char('>'); // prints out "->"
-    print_int(b);
-    print_char('\n');
-    hanoi(n - 1, c, b, a)
-  } else skip;
-
-hanoi(4,1,2,3)
+    hanoi(n - 1, a, c, b) //asd
+  }else 1+1;
 """
 
-val sa = """
+// val sa = """
 
-// Towers of Hanoi in Fun
+// // Towers of Hanoi in Fun
 
-def hanoi(n: Int, a: Int, b: Int, c: Int) : Void = 1+1;
-    hanoi(n - 1, a, c, b);
-    print_int(a);
-    print_char('-');
-    print_char('>'); 
-    print_int(b);
-    print_char('\n');
-    hanoi(n - 1, c, b, a);
-
-
-hanoi(4,1,2,3)
+// def hanoi(n: Int, a: Int, b: Int, c: Int) : Void = 1+1;
+//     hanoi(n - 1, a, c, b);
+//     print_int(a);
+//     print_char('-');
+//     print_char('>'); 
+//     print_int(b);
+//     print_char('\n');
+//     hanoi(n - 1, c, b, a);
 
 
+// hanoi(4,1,2,3)
 
-"""
-val tks = tokenise(temp)
-println(tks)
-println(parse_tks(tks))
+
+
+// """
+// val tks = tokenise(temp)
+// println(tks)
+// println(parse_tks(tks))
 
 

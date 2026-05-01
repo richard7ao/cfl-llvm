@@ -1,11 +1,7 @@
-Initial commit
-a2a1714
-cw5/cw05.sc
-
-@@ -0,0 +1,96 @@
 // CW5
 
-
+import $file.cw02, cw02._
+import $file.cw03, cw03._
 // Abstract Syntax Trees for the typed Fun-language
 // (this can be part of the parser file, if mor convenient)
 var counter = -1
@@ -17,21 +13,16 @@ def Fresh(x: String) = {
 
 abstract class KExp
 abstract class KVal
-abstract class KStmt
 
-// Add these cases
-case class KDef(name: String, args: List[(String, String)], ty: String, body: KExp) extends KStmt
-case class KMain(body: KExp) extends KStmt
-case class KConst(name: String, v: Int) extends KStmt
-case class KFConst(name: String, x: Double) extends KStmt
-case class KCall(name: String, args: List[KVal]) extends KExp
-case class KIf(a: KVal, e1: KExp, e2: KExp) extends KExp
-case class KVar(s: String) extends KVal
+case class KVar(s: String, ty: String = "UNDEF") extends KVal
 case class KNum(i: Int) extends KVal
-case class KAop(o: String, a1: KVal, a2: KVal) extends KVal
-case class KSequence(e1: KExp, e2: KExp) extends KExp
-case class KBop(o: String, a1: KVal, a2: KVal) extends KVal
-
+case class Kop(o: String, v1: KVal, v2: KVal) extends KVal
+case class KCall(o: String, vrs: List[KVal]) extends KVal
+case class KFNum(i: Double) extends KVal
+case class KWrite(v: KVal) extends KVal
+case class KStringConst(s: String) extends KVal
+case class KConst(s: String) extends KVal
+case class KFConst(s: String) extends KVal
 
 case class KLet(x: String, e1: KVal, e2: KExp) extends KExp {
   override def toString = s"LET $x = $e1 in \n$e2" 
@@ -43,6 +34,7 @@ case class KIf(x1: String, e1: KExp, e2: KExp) extends KExp {
      s"IF $x1\nTHEN\n${pad(e1)}\nELSE\n${pad(e2)}"
 }
 case class KReturn(v: KVal) extends KExp
+//case class KReturn(v: KVal, rt: String = "UNDEF") extends KExp
 
 
 extension (sc: StringContext) {
@@ -56,14 +48,32 @@ type Ty = String
 type TyEnv = Map[String, Ty]
 
 // initial typing environment
-val initialEnv = Map[String, Ty]("skip" -> "Void", "print_int" -> "Void", "print_char" -> "Void",
+var initialEnv = Map[String, Ty]("skip" -> "Void", "print_int" -> "Void", "print_char" -> "Void",
                                 "print_space" -> "Void", "print_star" -> "Void", "new_line" -> "Void")
 
 val typeConversion = Map("Int" -> "i32", "Double" -> "double", "Void" -> "void")
 
+def kvalType(v: KVal): String = v match {
+  case KNum(i) => "int"
+  case KFNum(i) => "double"
+  case Kop(o, a1, a2) => "int" 
+  case KCall(x,y) => "call"
+}
+def kvalSType(v: KVal, ts :TyEnv): String = v match {
+  case KVar(s,ty) => ts.getOrElse(s,"UNDEF")
+}
 
-def typ_val(v: KVal, ts: TyEnv) : KVal = ???
-def typ_exp(a: KExp, ts: TyEnv) : KExp = ???
+def typ_val(v: KVal, ts: TyEnv) : KVal = v match{
+  case KVar(s,ty) => KVar(s,ts.getOrElse(s,"UNDEF"))
+  case KNum(i) => KNum(i)
+  case KFNum(i) => KFNum(i)
+  case Kop(o, a1, a2) => Kop(o, a1, a2)
+}
+def typ_exp(a: KExp, ts: TyEnv) : KExp =  a match{
+  case KIf(x1,e1,e2) => KIf(x1,typ_exp(e1,ts),typ_exp(e2,ts))
+  case KLet(x1,e1,e2) => KLet(x1,typ_val(e1,ts),typ_exp(e2,ts))
+  //case KReturn(v,ty) => ts.getOrElse(v,"UNDEF")
+}
 
 
 def CPS(e: Exp)(k: KVal => KExp) : KExp = e match {
@@ -96,8 +106,6 @@ def CPS(e: Exp)(k: KVal => KExp) : KExp = e match {
     val z = Fresh("tmp")
     CPS(e)(y => KLet(z, KWrite(y), k(KVar(z))))
   }
-  case Const(name, v) => k(KConst(name, v))
-  case FConst(name, x) => k(KFConst(name, x))
 }   
 
 
@@ -142,10 +150,11 @@ case "<" => "icmp slt i32 " // signed less than
 // compile K values
 def compile_val(v: KVal) : String = v match {
   case KNum(i) => s"$i"
-  case KVar(s) => s"%$s"
-  case Kop(op, x1, x2) => 
-    s"${compile_op(op)} ${compile_val(x1)}, ${compile_val(x2)}"
-  case KCall(x1, args) => 
+  case KVar(s,ty) => s"%$s"
+  case KConst(a,b) => Fresh("%tmp_")++ s" = load i32, i32* @$a"
+  case KConst(a,b) => Fresh("%tmp_")++ s" = load double, double* @$name"
+  case Kop(op, x1, x2) => if( kvalType(x1)== "double"){s"${compile_dop(op)} ${compile_val(x1)}, ${compile_val(x2)}"} else {s"${compile_op(op)} ${compile_val(x1)}, ${compile_val(x2)}"}
+  case KCall(x1, args,ty) => 
     s"call i32 @$x1 (${args.map(compile_val).mkString("i32 ", ", i32 ", "")})"
   case KWrite(x1) =>
     s"call i32 @printInt (i32 ${compile_val(x1)})"
@@ -153,10 +162,10 @@ def compile_val(v: KVal) : String = v match {
 
 // compile K expressions
 def compile_exp(a: KExp) : String = a match {
-  case KReturn(v) =>
-    i"ret i32 ${compile_val(v)}"
-  case KLet(x: String, v: KVal, e: KExp) => 
-    i"%$x = ${compile_val(v)}" ++ compile_exp(e)
+  case KReturn(v) =>i"ret i32 ${compile_val(v)}"
+  //case KReturn(v,ty) =>i"ret i32 ${compile_val(v)}"
+  case KLet(x: String, v: KVal, e: KExp) => if(x.contains("void")){i"$x = ${compile_val(v)}" ++ compile_exp(e)} 
+    else {i"%$x = ${compile_val(v)}" ++ compile_exp(e)}
   case KIf(x, e1, e2) => {
     val if_br = Fresh("if_branch")
     val else_br = Fresh("else_branch")
@@ -168,7 +177,7 @@ def compile_exp(a: KExp) : String = a match {
   }
 }
 
-def compile_decl(d: KDecl): String = d match {
+def compile_decl(d: Decl): String = d match {
   case Def(name, args,typ, body) => { 
     m"define i32 @$name (${args.mkString("i32 %", ", i32 %", "")}) {" ++
     compile_exp(CPSi(body)) ++
@@ -179,8 +188,8 @@ def compile_decl(d: KDecl): String = d match {
     compile_exp(CPS(body)(_ => KReturn(KNum(0)))) ++
     m"}\n"
   }
-  case Const(name, v) => s"@$name = global i32 $v;" ++ Fresh("%tmp_")++ s" = load i32, i32* @$name"
-  case FConst(name, x) => s"@$name = global double $v;" ++ Fresh("%tmp_")++ s" = load double, double* @$name"
+  case Const(name, v) => s"@$name = global i32 $v;" //++ Fresh("%tmp_")++ s" = load i32, i32* @$name"
+  case FConst(name, x) => s"@$name = global double $x;"// ++ Fresh("%tmp_")++ s" = load double, double* @$name"
 }
 
 def fun_compile(prog: List[Decl]): String = prelude ++ (prog.map(compile_decl).mkString)

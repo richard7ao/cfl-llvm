@@ -214,11 +214,13 @@ val COMMA: Rexp = ","
 val NEXTLINE: Rexp = "\n"
 val ALL = SYM | DIGIT | OP | " "  | ";" | "\"" | "=" | "," | "(" | ")" | "{" | "}"
 val ALL2 = ALL | "\n"
-val COMMENT = ("/*" ~ ALL2.% ~ "*/") | ("//" ~ ALL.% ~ "\n") 
 val PRINT_INT: Rexp = "print_int"
 val PRINT_CHAR: Rexp = "print_char"
 val PRINT_STAR: Rexp = "print_star"
 val PRINT_SPACE: Rexp = "print_space"
+val EOL: Rexp = ("\n" | "\r\n")
+val COMMENT : Rexp =("/*" ~ ALL2.% ~ "*/") | "//" ~ STAR(SYM | " " | DIGIT | LPAREN | SEMI | RPAREN | OP ) ~ EOL
+
 
 val FUN_REGS = (("k" $ KEYWORD) | 
                   ("i" $ ID) | 
