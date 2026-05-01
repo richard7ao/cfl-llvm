@@ -191,7 +191,7 @@ val SYM = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" |
 val DIGIT = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 val ID = SYM ~ (SYM | DIGIT).% 
 val NUM = PLUS(DIGIT)
-val KEYWORD : Rexp = "if" | "then" | "else" | "write" | "def"
+val KEYWORD : Rexp = "if" | "then" | "else" | "write" | "def" | "val" | "Double" | "Int" | "Void"
 val SEMI: Rexp = ";"
 val OP: Rexp = "=" | "==" | "-" | "+" | "*" | "!=" | "<" | ">" | "<=" | ">=" | "%" | "/"
 val WHITESPACE = PLUS(" " | "\n" | "\t" | "\r")
