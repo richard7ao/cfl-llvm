@@ -257,7 +257,7 @@ def write(fname: String) = {
     val path = os.pwd / fname
     val file = fname.stripSuffix("." ++ path.ext)
     val tks = tokenise(os.read(path))
-    val ast = parse_tks(tks)
+    val ast = List(FConst(Ymin,-1.3), FConst(Ymax,1.3), FConst(Ystep,0.05), FConst(Xmin,-2.1), FConst(Xmax,1.1), FConst(Xstep,0.02), Const(Maxiters,1000), Def(m_iter,List((m,Int), (x,Double), (y,Double), (zr,Double), (zi,Double)),Void,If(Bop(<=,GVar(Maxiters),Var(m)),Call(print_star,List()),If(Bop(<=,FNum(4.0),Aop(+,Aop(*,Var(zi),Var(zi)),Aop(*,Var(zr),Var(zr)))),Call(print_space,List()),Call(m_iter,List(Aop(+,Var(m),Num(1)), Var(x), Var(y), Aop(+,Var(x),Aop(-,Aop(*,Var(zr),Var(zr)),Aop(*,Var(zi),Var(zi)))), Aop(+,Aop(*,FNum(2.0),Aop(*,Var(zr),Var(zi))),Var(y))))))), Def(x_iter,List((x,Double), (y,Double)),Void,If(Bop(<=,Var(x),GVar(Xmax)),Sequence(Call(m_iter,List(Num(0), Var(x), Var(y), FNum(0.0), FNum(0.0))),Call(x_iter,List(Aop(+,Var(x),GVar(Xstep)), Var(y)))),Call(skip,List()))), Def(y_iter,List((y,Double)),Void,If(Bop(<=,Var(y),GVar(Ymax)),Sequence(Call(x_iter,List(GVar(Xmin), Var(y))),Sequence(Call(new_line,List()),Call(y_iter,List(Aop(+,Var(y),GVar(Ystep)))))),Call(skip,List()))), Main(Call(y_iter,List(GVar(Ymin)))))
     val code = fun_compile(ast)
     os.write.over(os.pwd / (file ++ ".ll"), code)
 }

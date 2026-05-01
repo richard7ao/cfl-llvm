@@ -89,8 +89,10 @@ extension (t: Token) {
 case object FNumParser extends Parser[List[Token], Double] {
   def parse(ts: List[Token]) = ts match {
     case T_OP("-") :: T_NUM(n) :: T_DOT :: T_NUM(decimal) :: ts => Set((-s"$n.$decimal".toDouble, ts))
+    case T_KWD("-") :: T_NUM(n) :: T_DOT :: T_NUM(decimal) :: ts => Set((-s"$n.$decimal".toDouble, ts))
     case T_NUM(n) :: T_DOT :: T_NUM(decimal) :: ts => Set((s"$n.$decimal".toDouble, ts))
     case T_OP("-") :: T_NUM(n) :: T_DOT ::  ts =>Set((-n.toDouble, ts))
+    case T_KWD("-") :: T_NUM(n) :: T_DOT ::  ts =>Set((-n.toDouble, ts))
     case T_NUM(n) :: T_DOT ::  ts =>Set((n.toDouble, ts))
     case _ => Set()
   }
@@ -190,12 +192,10 @@ case object TypeParser extends Parser[List[Token], String]{
 
 // Arithmetic expressions
 lazy val Exp: Parser[List[Token], Exp] = 
+  (T_LBRACE ~ ListParser(Exp, T_SEMI) ~ T_RBRACE).map {case _ ~ stmts ~ _ => Block(stmts): Exp}||
   (T_LPAREN ~ Exp ~ T_RPAREN).map{ case _ ~ y ~ _ => y: Exp } || 
   (T_KWD("if") ~ BExp ~ T_KWD("then") ~ Exp ~ T_KWD("else") ~ Exp).map{ case _ ~ x ~ _ ~ y ~ _ ~ z => If(x, y, z): Exp } ||
-  (M ~ T_SEMI ~ Exp).map{ case x ~ _ ~ y => Sequence(x, y): Exp } || M
-lazy val M: Parser[List[Token], Exp] =
-  (T_KWD("write") ~ L).map{ case _ ~ y => Write(y): Exp }||
-  (T_KWD("Skip")).map{case x => Call("Skip", List())} || L
+  (L ~ T_SEMI ~ Exp).map{ case x ~ _ ~ y => Sequence(x, y): Exp } || L
 lazy val L: Parser[List[Token], Exp] = 
   (T ~ T_OP("+") ~ Exp).map{ case x ~ _ ~ z => Aop("+", x, z): Exp } ||
   (T ~ T_OP("-") ~ Exp).map{ case x ~ _ ~ z => Aop("-", x, z): Exp } || T  
@@ -210,8 +210,9 @@ lazy val F: Parser[List[Token], Exp] =
   FNumParser.map { case x => FNum(x): Exp } ||
   IdParser.map{ case x => Var(x): Exp } || 
   NumParser.map{ case x => Num(x): Exp } ||
-  (T_LBRACE ~ ListParser(Exp, T_SEMI) ~ T_RBRACE).map {case _ ~ stmts ~ _ => Block(stmts): Exp}||
-  TypeParser.map {case x => Typ(x):Exp} 
+  TypeParser.map {case x => Typ(x):Exp} ||
+  (T_KWD("write") ~ L).map{ case _ ~ y => Write(y): Exp }||
+  (T_KWD("Skip")).map{case x => Call("Skip", List())} 
 
 // boolean expressions
 lazy val BExp: Parser[List[Token], BExp] = 
@@ -222,19 +223,19 @@ lazy val BExp: Parser[List[Token], BExp] =
   (Exp ~ T_OP("<=") ~ Exp).map{ case x ~ _ ~ z => Bop("<=", x, z): BExp } || 
   (Exp ~ T_OP("=>") ~ Exp).map{ case x ~ _ ~ z => Bop("=>", z, x): BExp }  
 
-
-
 //case class Def(name: String, args: List[(String, String)], ty: String, body: Exp) extends Decl
 lazy val Defn: Parser[List[Token], Decl] =
-  (T_KWD("val") ~ IdParser ~ T_COLON ~ T_KWD("Int") ~ T_OP("=") ~ NumParser ).map{case _ ~ name ~ _ ~ _ ~ _ ~ value  => Const(name, value): Decl} ||
-  (T_KWD("val") ~ IdParser ~ T_COLON ~ T_KWD("Double") ~ T_OP("=") ~ FNumParser ).map{case _ ~ name ~ _ ~ _ ~ _ ~ value => FConst(name, value): Decl} ||
-  (T_KWD("def") ~ IdParser ~ T_LPAREN ~ ListParser(IdParser ~ T_COLON ~ TypeParser, T_COMMA) ~ T_RPAREN ~  T_COLON ~ TypeParser ~ T_OP("=") ~ Exp).map{ case _ ~ x ~ _ ~ y ~ _ ~ _ ~ z ~ _ ~ w => Def(x, y.map({case a ~ b ~ c => (a, c)}).toList, z, w) : Decl} ||
-  (T_KWD("def") ~ IdParser ~ T_LPAREN ~ T_RPAREN ~ T_COLON ~ TypeParser ~ T_OP("=") ~ Exp).map{case _ ~ x ~ _ ~ _ ~ _ ~ y ~ _ ~ z => Def(x, List(), y, z) : Decl }
+  (T_KWD("val") ~ IdParser ~ T_COLON ~ T_KWD("Int") ~ T_OP("=") ~ NumParser ).map{
+    case _ ~ name ~ _ ~ _ ~ _ ~ value  => Const(name, value): Decl} ||
+  (T_KWD("val") ~ IdParser ~ T_COLON ~ T_KWD("Double") ~ T_OP("=") ~ FNumParser ).map{
+    case _ ~ name ~ _ ~ _ ~ _ ~ value => FConst(name, value): Decl} ||
+  (T_KWD("def") ~ IdParser ~ T_LPAREN ~ ListParser(IdParser ~ T_COLON ~ TypeParser, T_COMMA) ~ T_RPAREN ~  T_COLON ~ TypeParser ~ T_OP("=") ~ Exp).map{
+     case _ ~ x ~ _ ~ y ~ _ ~ _ ~ z ~ _ ~ w => Def(x, y.map({case a ~ b ~ c => (a, c)}).toList, z, w) : Decl} ||
+  (T_KWD("def") ~ IdParser ~ T_LPAREN ~ T_RPAREN ~ T_COLON ~ TypeParser ~ T_OP("=") ~ Exp).map{
+    case _ ~ x ~ _ ~ _ ~ _ ~ y ~ _ ~ z => Def(x, List(), y, z) : Decl }
 
 lazy val Prog: Parser[List[Token], List[Decl]] =
-  (Defn ~ T_SEMI ~ T_OP("/") ~ T_OP("/") ~ ListParser(Exp,T_COMMA) ~ T_SEMI ~ Prog).map {case x ~ _ ~ _ ~ _ ~ _ ~ _ ~ z => x :: z: List[Decl]} ||
   (Defn ~ T_SEMI ~ Prog).map {case x ~ _ ~ z => x :: z : List[Decl]} ||
-  (Defn ~ T_SEMI).map {case x ~ _  => List(x): List[Decl]} ||
   (Exp.map((s) => List(Main(s)) : List[Decl])) 
 
 
@@ -252,24 +253,10 @@ def parse_tks(tks: List[Token]) : List[Decl] =
 
 //@doc("Parses a file.")
 val temp = """
-// Towers of Hanoi in Fun
-
-def hanoi(n: Int, a: Int, b: Int, c: Int) : Void =
-  if n != 0 then {
-    hanoi(n - 1, a, c, b);
-    print_int(a);
-    print_int(b);
-    print_char('\n');
-    hanoi(n - 1, c, b, a)
-  } else skip;
-
-hanoi(4,1,2,3)
+""
 """
 
-// val tks = tokenise(temp)
-// println(tks)
-// println(parse_tks(tks))
-//println(parse_tks(tokenise(os.read(os.pwd / "hanoi.fun"))))
+println(parse_tks(tokenise(os.read(os.pwd / "hanoi.fun"))))
 
 
 

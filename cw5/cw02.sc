@@ -190,15 +190,10 @@ def lexing_simp(r: Rexp, s: String) = env(lex_simp(r, s.toList))
 // The Lexing Rules for the Fun Language
 
 def PLUS(r: Rexp) = r ~ r.%
-val SYM = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | 
-          "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | 
-          "w" | "x" | "y" | "z"  | "_" | "A" | "B" | "C" | "D" | "E" |
-           "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" |
-            "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | " W" | "X" | "Y" | "Z" | "_" | "\'" | "\\n"
-
-val DIGIT = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+val SYM = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" |  "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z"  | "A" | "B" | "C" | "D" | "E" |"_"|"F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | " W" | "X" | "Y" | "Z"  | "\'" | "\\n" | "-" | "\""
+val DIGIT = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"  | "\""
 //val CHAR = ("\'" ~ ALL.% ~ "\'") 
-val ID = SYM ~ (SYM | DIGIT).%
+val ID = SYM ~ (SYM | DIGIT ).%
 val NUM = PLUS(DIGIT)
 val KEYWORD: Rexp = "if" | "then" | "else" | "write" | "def" | "val"  |"Double" | "Int" | "Void" | "skip" //| "print_string" | "new_line" | "print" | "print_star" | "print_int" | "print_char"
 val SEMI: Rexp = ";"
@@ -212,14 +207,15 @@ val LBRACE: Rexp = "{"
 val RBRACE: Rexp = "}"
 val COMMA: Rexp = ","
 val NEXTLINE: Rexp = "\n"
-val ALL = SYM | DIGIT | OP | " "  | ";" | "\"" | "=" | "," | "(" | ")" | "{" | "}"
+val ALL = SYM | DIGIT | OP | " "  | ";" | "\"" | "=" | "," | "(" | ")" | "{" | "}" | "-" | ">" | "\"" | ID | KEYWORD 
 val ALL2 = ALL | "\n"
 val PRINT_INT: Rexp = "print_int"
 val PRINT_CHAR: Rexp = "print_char"
 val PRINT_STAR: Rexp = "print_star"
 val PRINT_SPACE: Rexp = "print_space"
+val PRINT :Rexp = "// prints out \"->\""
 val EOL: Rexp = ("\n" | "\r\n")
-val COMMENT : Rexp =("/*" ~ ALL2.% ~ "*/") | "//" ~ STAR(SYM | " " | DIGIT | LPAREN | SEMI | RPAREN | OP ) ~ EOL
+val COMMENT : Rexp ="//" ~ ALL.% ~ "\n" | PRINT
 
 
 val FUN_REGS = (("k" $ KEYWORD) | 
