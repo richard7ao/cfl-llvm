@@ -106,6 +106,11 @@ case object NumParser extends Parser[List[Token], Int] {
 
 case object IdParser extends Parser[List[Token], String] {
   def parse(ts: List[Token]) = ts match {
+    case T_ID("\'") :: T_OP(s) :: T_ID("\'") :: tail =>Set(("\'"+s+"\'", tail)) 
+    case T_ID("\'") :: T_ID(s) :: T_ID("\'") :: tail =>Set(("\'"+s+"\'", tail)) 
+    case T_ID("\'") :: T_NUM(s) :: T_ID("\'") :: tail =>Set(("\'"+(s.toString)+"\'", tail)) 
+    case T_ID("\'") :: T_KWD(s) :: T_ID("\'") :: tail =>Set(("\'"+s+"\'", tail)) 
+    case T_ID("\'") :: T_STRING(s) :: T_ID("\'") :: tail =>Set(("\'"+s+"\'", tail)) 
     case T_ID(s)::ts => Set((s, ts)) 
     case _ => Set ()
   }
@@ -132,6 +137,7 @@ case class Call(name: String, args: List[Exp]) extends Exp
 case class If(a: BExp, e1: Exp, e2: Exp) extends Exp
 case class Write(e: Exp) extends Exp
 case class Var(s: String) extends Exp
+case class Char(s: String) extends Exp
 case class Num(i: Int) extends Exp
 case class FNum(i: Double) extends Exp
 case class ChConst(i: Int) extends Exp
@@ -151,8 +157,6 @@ case class Const(name: String, v: Int) extends Decl
 case class FConst(name: String, x: Double) extends Decl
 
 
-
-
 case object StrParser extends Parser[List[Token], String] {
   def parse(ls: List[Token]) = {
      ls match {
@@ -161,6 +165,7 @@ case object StrParser extends Parser[List[Token], String] {
     }
   }
 }
+
 
 case class Typ(i: String) extends Exp
 
@@ -188,7 +193,8 @@ lazy val Exp: Parser[List[Token], Exp] =
   (T_KWD("if") ~ BExp ~ T_KWD("then") ~ Exp ~ T_KWD("else") ~ Exp).map{ case _ ~ x ~ _ ~ y ~ _ ~ z => If(x, y, z): Exp } ||
   (M ~ T_SEMI ~ Exp).map{ case x ~ _ ~ y => Sequence(x, y): Exp } || M
 lazy val M: Parser[List[Token], Exp] =
-  (T_KWD("write") ~ L).map{ case _ ~ y => Write(y): Exp } || L
+  (T_KWD("write") ~ L).map{ case _ ~ y => Write(y): Exp }||
+  (T_KWD("Skip")).map{case x => Call("Skip", List())} || L
 lazy val L: Parser[List[Token], Exp] = 
   (T ~ T_OP("+") ~ Exp).map{ case x ~ _ ~ z => Aop("+", x, z): Exp } ||
   (T ~ T_OP("-") ~ Exp).map{ case x ~ _ ~ z => Aop("-", x, z): Exp } || T  
@@ -197,9 +203,10 @@ lazy val T: Parser[List[Token], Exp] =
   (F ~ T_OP("/") ~ T).map{ case x ~ _ ~ z => Aop("/", x, z): Exp } || 
   (F ~ T_OP("%") ~ T).map{ case x ~ _ ~ z => Aop("%", x, z): Exp } || F
 lazy val F: Parser[List[Token], Exp] = 
-  (IdParser ~ T_LPAREN  ~ T_RPAREN).map{ case x ~ _ ~ _ => Call(x, List()): Exp } ||
+  (IdParser ~ T_LPAREN ~ ListParser(Exp, T_COMMA) ~ T_RPAREN ~ T_SEMI).map{ case x ~ _ ~ z ~ _ ~ _=> Call(x, z): Exp } ||
   (IdParser ~ T_LPAREN ~ ListParser(Exp, T_COMMA) ~ T_RPAREN).map{ case x ~ _ ~ z ~ _ => Call(x, z): Exp } ||
-  (IdParser ~ T_LPAREN ~ ListParser(Exp, T_COMMA) ~ T_RPAREN~ T_SEMI).map{ case x ~ _ ~ z ~ _ ~ _ => Call(x, z): Exp } ||
+  (IdParser ~ T_LPAREN  ~ T_RPAREN~ T_SEMI).map{ case x ~ _ ~ _ ~_=> Call(x, List()): Exp } ||
+  (IdParser ~ T_LPAREN  ~ T_RPAREN).map{ case x ~ _ ~ _ => Call(x, List()): Exp } ||
   (T_LPAREN ~ Exp ~ T_RPAREN).map{ case _ ~ y ~ _ => y: Exp } || 
   FNumParser.map { case x => FNum(x): Exp } ||
   IdParser.map{ case x => Var(x): Exp } || 
@@ -245,27 +252,41 @@ def parse_tks(tks: List[Token]) : List[Decl] =
   Prog.parse_single(tks)
 
 //@doc("Parses a file.")
-val temp = """// Mandelbrot program (without character constants)
+val temp = """
+// Towers of Hanoi in Fun
 
-val Ymin: Double = -1.3;
-val Ymax: Double =  1.3;
-val Ystep: Double = 0.05;  //0.025;
+def hanoi(n: Int, a: Int, b: Int, c: Int) : Void =
+  if n != 0 then {
+    hanoi(n - 1, a, c, b);
+    print_int(a);
+    print_char('-'); print_char('>'); // prints out "->"
+    print_int(b);
+    print_char('\n');
+    hanoi(n - 1, c, b, a)
+  } else skip;
 
-val Xmin: Double = -2.1;
-val Xmax: Double =  1.1;
-val Xstep: Double = 0.02;  //0.01;
+hanoi(4,1,2,3)
 
-val Maxiters: Int = 1000;
+ 
+"""
 
-def m_iter(m: Int, x: Double, y: Double,
-                   zr: Double, zi: Double) : Void = {
-  if 1==1
-  then 1 
-  else {
-    if 1 ==1 then 1
-    else 1
-  }
-};
+val sa = """
+
+// Towers of Hanoi in Fun
+
+def hanoi(n: Int, a: Int, b: Int, c: Int) : Void =
+  if n != 0 then {
+    hanoi(n - 1, a, c, b);
+    print_int(a);
+    print_char('-');
+    print_char('>'); 
+    print_int(b);
+    print_char('\n');
+    hanoi(n - 1, c, b, a)
+  } else 1+1;
+
+hanoi(4,1,2,3)
+
 
 
 """

@@ -194,12 +194,12 @@ val SYM = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" |
           "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | 
           "w" | "x" | "y" | "z"  | "_" | "A" | "B" | "C" | "D" | "E" |
            "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N" |
-            "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | " W" | "X" | "Y" | "Z" | "_"
+            "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | " W" | "X" | "Y" | "Z" | "_" | "\'" | "\\n"
 
 val DIGIT = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 val ID = SYM ~ (SYM | DIGIT).%
 val NUM = PLUS(DIGIT)
-val KEYWORD: Rexp = "if" | "then" | "else" | "write" | "def" | "val"  |"Double" | "Int" | "Void" | "skip"// | "print_string" //| "new_line" //| "print" | "print_star" | "print_int" | "print_char"
+val KEYWORD: Rexp = "if" | "then" | "else" | "write" | "def" | "val"  |"Double" | "Int" | "Void" | "skip" //| "print_string" | "new_line" | "print" | "print_star" | "print_int" | "print_char"
 val SEMI: Rexp = ";"
 val OP: Rexp = "=" | "==" | "-" | "+" | "*" | "!=" | "<" | ">" | "<=" | ">=" | "%" | "/" 
 val COLON: Rexp = ":"
@@ -211,7 +211,7 @@ val LBRACE: Rexp = "{"
 val RBRACE: Rexp = "}"
 val COMMA: Rexp = ","
 val NEXTLINE: Rexp = "\n"
-val ALL = SYM | DIGIT | OP | " "  | ";" | "\"" | "=" | "," | "(" | ")" | "{" | "}" | "\'"
+val ALL = SYM | DIGIT | OP | " "  | ";" | "\"" | "=" | "," | "(" | ")" | "{" | "}"
 val ALL2 = ALL | "\n"
 val COMMENT = ("/*" ~ ALL2.% ~ "*/") | ("//" ~ ALL.% ~ "\n") 
 val PRINT_INT: Rexp = "print_int"
